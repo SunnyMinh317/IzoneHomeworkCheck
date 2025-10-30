@@ -185,6 +185,7 @@ function processQuestions() {
   let correctCount = 0;
   let totalCount = questions.length;
   const processedCheckboxes = new Set();
+  const processedRows = [];
 
   questions.forEach((question, index) => {
     const vietnameseMatch =
@@ -206,36 +207,46 @@ function processQuestions() {
       'input[type="checkbox"]'
     );
     if (checkbox) processedCheckboxes.add(checkbox);
+    processedRows.push(question.questionRow);
 
+    // Always check checkbox for vocab part; highlight wrong ones
+    if (checkbox && !checkbox.checked) {
+      checkbox.click();
+    }
     if (vietnameseMatch) {
       correctCount++;
-      if (checkbox) {
-        checkbox.click();
-      }
-      // clear any previous highlight
       question.questionRow.style.backgroundColor = "";
     } else {
-      // Empty or mismatched Vietnamese - don't check checkbox, highlight in bright red
       question.questionRow.style.backgroundColor = "rgba(255, 0, 0, 0.4)";
     }
   });
 
   console.log(`Results: ${correctCount}/${totalCount} correct answers`);
 
-  // Speed-up: auto-check all remaining checkboxes not part of processed section
+  // Speed-up: auto-check all remaining checkboxes below the processed section
   try {
+    const lastBottom = processedRows.reduce((max, row) => {
+      const rect = row.getBoundingClientRect();
+      const bottom = rect.bottom + window.scrollY;
+      return Math.max(max, bottom);
+    }, 0);
+
     const allCheckboxes = Array.from(
-      document.querySelectorAll('input[name$=".checked"]')
+      document.querySelectorAll('input[type="checkbox"]')
     );
+
+    let autoCheckedCount = 0;
     allCheckboxes.forEach((cb) => {
-      if (!processedCheckboxes.has(cb) && !cb.checked) {
+      const rect = cb.getBoundingClientRect();
+      const top = rect.top + window.scrollY;
+      const isBelow = top > lastBottom;
+      if (isBelow && !processedCheckboxes.has(cb) && !cb.checked) {
         cb.click();
+        autoCheckedCount++;
       }
     });
     console.log(
-      `Auto-checked ${
-        allCheckboxes.filter((cb) => !processedCheckboxes.has(cb)).length
-      } remaining checkboxes`
+      `Auto-checked ${autoCheckedCount} remaining checkboxes (below processed section)`
     );
   } catch (e) {
     console.warn("Auto-check remaining checkboxes failed:", e);
